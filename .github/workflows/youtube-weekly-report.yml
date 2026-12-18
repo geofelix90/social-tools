@@ -1,0 +1,35 @@
+# Every Monday: channel report committed to reports/ and shown in the run summary.
+name: YouTube weekly report
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build report
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          out="reports/$(date -u +%F).md"
+          python -m tools.yt_stats "${{ vars.YT_CHANNEL_ID }}" --count 20 -o "$out"
+          python -m tools.yt_stats "${{ vars.YT_CHANNEL_ID }}" --count 20 --format csv -o "reports/$(date -u +%F).csv"
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports
+          git diff --cached --quiet || { git commit -m "report: $(date -u +%F)"; git push; }

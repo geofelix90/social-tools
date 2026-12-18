@@ -1,0 +1,44 @@
+# Lint LinkedIn drafts on every PR. Merging a draft into main posts it
+# (only when AUTO_PUBLISH is "true"), so the PR review is your approval step.
+name: LinkedIn drafts
+
+on:
+  pull_request:
+    paths: ["drafts/**.md"]
+  push:
+    branches: [main]
+    paths: ["drafts/**.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m tools.li_lint drafts/*.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: github.event_name == 'push' && vars.AUTO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Post newly added drafts
+        env:
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
+        run: |
+          git diff --name-only --diff-filter=A HEAD~1 HEAD -- 'drafts/*.md' | while read -r f; do
+            echo "posting $f"
+            python -m tools.li_post "$f" --publish | tee -a "$GITHUB_STEP_SUMMARY"
+          done

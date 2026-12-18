@@ -1,0 +1,47 @@
+# Checks your channel every 2 hours. New upload -> LinkedIn draft in drafts/
+# (or a live post when the AUTO_PUBLISH variable is "true").
+name: YouTube -> LinkedIn
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Post to LinkedIn instead of only drafting"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yt-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check for new uploads
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}           # optional: richer drafts
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}   # optional
+          PUBLISH: ${{ inputs.publish || vars.AUTO_PUBLISH == 'true' }}
+        run: |
+          flags=""
+          if [ "$PUBLISH" = "true" ]; then flags="--publish"; fi
+          python -m tools.yt_watch "${{ vars.YT_CHANNEL_ID }}" --state state/yt_seen.json $flags | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit state and drafts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state drafts 2>/dev/null || true
+          git diff --cached --quiet || { git commit -m "yt-watch: update state/drafts"; git push; }
