@@ -34,6 +34,7 @@ jobs:
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}   # optional
           PUBLISH: ${{ inputs.publish || vars.AUTO_PUBLISH == 'true' }}
+        shell: bash   # enables pipefail, so a crash is not hidden by tee
         run: |
           flags=""
           if [ "$PUBLISH" = "true" ]; then flags="--publish"; fi
